@@ -125,12 +125,20 @@ jobs:
           pr    = os.environ["PR_NUMBER"]
           hdrs  = {"Authorization": f"token {token}", "Content-Type": "application/json"}
 
+          print(f"API_BASE={api} REPO={repo} PR={pr} TOKEN_LEN={len(token)}")
+
           def req(method, url, data=None):
               r = urllib.request.Request(url, data=data, headers=hdrs, method=method)
               try:
-                  return json.loads(urllib.request.urlopen(r).read())
+                  resp = urllib.request.urlopen(r)
+                  body = resp.read()
+                  print(f"{method} {url} → HTTP {resp.status}")
+                  return json.loads(body)
               except urllib.error.HTTPError as e:
-                  print(f"Warning: API call failed ({method} {url}): HTTP {e.code} {e.reason}")
+                  print(f"Warning: API call failed ({method} {url}): HTTP {e.code} {e.reason} — {e.read()[:200]}")
+                  return None
+              except Exception as e:
+                  print(f"Warning: API call failed ({method} {url}): {e}")
                   return None
 
           comments = req("GET", f"{api}/repos/{repo}/issues/{pr}/comments")
