@@ -11,40 +11,34 @@ services:
       - "80:80/tcp"      # Web interface (HTTP)
       # - "443:443/tcp"  # Web interface (HTTPS) - uncomment if needed
     environment:
-      # Timezone
       TZ: 'America/Chicago'
 
       # Web password (plaintext for Pi-hole v6 - set in .env)
       WEBPASSWORD: '${PIHOLE_WEBPASSWORD}'
 
-      # Upstream DNS servers (pfSense)
-      PIHOLE_DNS_: '192.168.3.1'
+      # Upstream DNS servers (set in .env)
+      PIHOLE_DNS_: '${PIHOLE_UPSTREAM_DNS}'
 
-      # DNSSEC validation
       DNSSEC: 'true'
 
-      # Reverse DNS server settings
+      # Reverse DNS server settings (set in .env)
       REV_SERVER: 'true'
-      REV_SERVER_CIDR: '192.168.3.0/24'
-      REV_SERVER_TARGET: '192.168.3.1'
-      REV_SERVER_DOMAIN: 'pfsense.internal.homelab.gg'
+      REV_SERVER_CIDR: '${PIHOLE_REV_SERVER_CIDR}'
+      REV_SERVER_TARGET: '${PIHOLE_REV_SERVER_TARGET}'
+      REV_SERVER_DOMAIN: '${PIHOLE_REV_SERVER_DOMAIN}'
 
-      # Cache size
       FTLCONF_MAXDBDAYS: '10000'
 
-      # Virtual host (optional)
-      VIRTUAL_HOST: 'ds9.internal.homelab.gg'
+      VIRTUAL_HOST: '${PIHOLE_VIRTUAL_HOST}'
 
     volumes:
-      # Persistent configuration
       - './etc-pihole:/etc/pihole'
       # Custom DNS overrides — file lives in ~/docker_data/ds9/ (deployed by Ansible)
       - '../docker_data/ds9/03-dns-overrides.conf:/etc/dnsmasq.d/03-dns-overrides.conf:ro'
 
     dns:
-      # Use localhost for DNS resolution during startup
       - 127.0.0.1
-      - 192.168.3.1
+      - '${PIHOLE_UPSTREAM_DNS}'
 
     restart: unless-stopped
 
@@ -52,11 +46,11 @@ services:
       - ALL
 
     cap_add:
-      - NET_ADMIN      # Required for DHCP and network operations
-      - NET_BIND_SERVICE  # Required to bind to privileged ports (53, 80)
-      - NET_RAW        # Required for DHCP
-      - CHOWN          # Required for file ownership changes
-      - DAC_OVERRIDE   # Required for file permission overrides
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - NET_RAW
+      - CHOWN
+      - DAC_OVERRIDE
 
     security_opt:
       - no-new-privileges:true
