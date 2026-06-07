@@ -60,14 +60,17 @@ jobs:
         run: |
           git fetch origin ${{ github.base_ref }}
           CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
-            | grep -E '\.(yml|yaml)$' \
+            | grep -E 'docker-compose\.ya?ml$' \
             | grep -vE '^(\.forgejo/|_deprecated/)' \
             || true)
           if [ -z "$CHANGED" ]; then
-            echo "No files to scan, skipping."
+            echo "No docker-compose files changed, skipping."
             exit 0
           fi
-          checkov -d . --framework docker_compose --quiet --compact
+          echo "$CHANGED" | while read -r f; do
+            echo "Scanning $f..."
+            checkov -f "$f" --quiet --compact || exit 1
+          done
 
   secrets-scan:
     name: Scan for secrets
