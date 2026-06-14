@@ -55,9 +55,6 @@ services:
       - CHOWN
       - DAC_OVERRIDE
 
-    security_opt:
-      - no-new-privileges:true
-
     networks:
       - pihole_network
 
