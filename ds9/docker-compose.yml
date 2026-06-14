@@ -61,6 +61,35 @@ services:
     networks:
       - pihole_network
 
+  beszel-agent:
+    image: henrygd/beszel-agent:latest
+    container_name: beszel-agent
+    restart: unless-stopped
+    network_mode: host
+
+    environment:
+      PORT: 45876
+      KEY: "${BESZEL_AGENT_KEY}"
+
+    volumes:
+      - ./beszel-agent-data:/var/lib/beszel-agent
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /:/host:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - DAC_OVERRIDE
+      - SYS_PTRACE
+      - NET_ADMIN
+
 networks:
   pihole_network:
     driver: bridge
