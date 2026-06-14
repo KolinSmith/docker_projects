@@ -31,6 +31,9 @@ services:
 
       VIRTUAL_HOST: '${PIHOLE_VIRTUAL_HOST}'
 
+      # Required on ARM: FTL can't use CAP_SETFCAP with no-new-privileges; run dnsmasq as root
+      DNSMASQ_USER: 'root'
+
     volumes:
       - './etc-pihole:/etc/pihole'
       # Custom DNS overrides — file lives in ~/docker_data/defiant/ (deployed by Ansible)
