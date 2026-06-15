@@ -34,6 +34,9 @@ services:
       # Required on ARM: FTL can't use CAP_SETFCAP with no-new-privileges; run dnsmasq as root
       DNSMASQ_USER: 'root'
 
+      # Allow queries from non-local (non-Docker-bridge) networks like 192.168.9.x
+      FTLCONF_DNS_LISTENINGMODE: 'all'
+
     volumes:
       - './etc-pihole:/etc/pihole'
       # Custom DNS overrides — file lives in ~/docker_data/ds9/ (deployed by Ansible)
