@@ -13,7 +13,7 @@ jobs:
     name: Build and push ci-tools image
     runs-on: linux
     container:
-      image: 100.86.4.29:3001/dax/ci-tools:latest
+      image: 100.86.4.29:3001/dax/docker_projects/ci-tools:latest
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +27,6 @@ jobs:
           # Traefik returns 413 on large blob uploads; Forgejo accepts them fine directly.
           echo "${FORGEJO_TOKEN}" | docker login 100.86.4.29:3001 \
             -u "${FORGEJO_USER}" --password-stdin
-          docker build -t 100.86.4.29:3001/dax/ci-tools:latest \
+          docker build -t 100.86.4.29:3001/dax/docker_projects/ci-tools:latest \
             ci-images/ci-tools/
-          docker push 100.86.4.29:3001/dax/ci-tools:latest
+          docker push 100.86.4.29:3001/dax/docker_projects/ci-tools:latest
