@@ -37,6 +37,9 @@ services:
       # Allow queries from non-local (non-Docker-bridge) networks like 192.168.9.x
       FTLCONF_DNS_LISTENINGMODE: 'all'
 
+      # Pi-hole v6 defaults to NOT reading /etc/dnsmasq.d/ — enable it so custom DNS overrides load
+      FTLCONF_misc_etc_dnsmasq_d: 'true'
+
     volumes:
       - './etc-pihole:/etc/pihole'
       # Custom DNS overrides — file lives in ~/docker_data/ds9/ (deployed by Ansible)
