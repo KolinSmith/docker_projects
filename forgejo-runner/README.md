@@ -242,6 +242,46 @@ curl -I $FORGEJO_INSTANCE_URL
 - Sufficient resources (RAM, disk space) available
 - Docker socket is accessible: `docker ps`
 
+### Host Froze Completely (2026-07-27 incident)
+
+The whole box became unresponsive (ping worked, SSH hung at banner exchange —
+not even a clean refusal) while several PRs were opened/updated in quick
+succession. Required a physical power cycle to recover.
+
+**Root cause**: `validate.yml` runs 4 jobs per PR trigger (yaml-lint, checkov,
+gitleaks, `scc` full-repo scan). This 968MB-RAM SBC caps the `forgejo-runner`
+daemon container at 512M via this compose file, but the *ephemeral job
+containers* the daemon spawns via the Docker socket had **no memory limit at
+all** (`HostConfig.Memory: 0`, confirmed via `docker inspect` on an orphaned
+job container after the freeze). One or more jobs running back-to-back
+(`runner.capacity: 1`, so sequential, not parallel) exhausted RAM+swap badly
+enough to take down `sshd` too.
+
+**Fix**: capped job container memory via `container.options` in
+`/etc/forgejo-runner/config.yml`:
+```yaml
+container:
+  options: "--memory=384m"
+```
+
+**This is NOT captured anywhere in git.** `config.yml` lives in the
+`runner_config` Docker-managed named volume, not a bind mount to a repo path —
+there's no compose-file mechanism to declare it. **If this volume is ever
+wiped or the runner re-registered from scratch, this fix must be reapplied
+manually**, or the exact same freeze will recur. To reapply:
+```bash
+docker exec forgejo-runner cat /etc/forgejo-runner/config.yml > /tmp/config.yml
+# edit /tmp/config.yml: set `container.options: "--memory=384m"` (or higher if 384m proves too tight)
+docker cp /tmp/config.yml forgejo-runner:/etc/forgejo-runner/config.yml
+docker restart forgejo-runner
+```
+
+Also worth knowing: `journald` on this host is `Storage=volatile` (RAM-only,
+wiped every reboot, to reduce SD card wear) — so a repeat freeze won't leave
+system logs to diagnose from. `docker ps -a` for orphaned job containers
+(created-but-not-cleanly-exited around the freeze time) is the next best
+forensic source, same as this incident.
+
 ### Permission Denied on Docker Socket
 
 **Fix:**
