@@ -1191,6 +1191,13 @@ engines:
     shortcut: iq
     disabled: true
 
+  - name: jina
+    engine: jina
+    shortcut: ji
+    categories: [general, web]
+    api_key: "REDACTED_JINA_API_KEY"
+    jina_engine: reader
+
   - name: jisho
     engine: jisho
     shortcut: js
@@ -1304,8 +1311,6 @@ engines:
     # To get an API key, please follow the instructions at
     # - https://about.marginalia-search.com/article/api/
     # api_key: ...
-    disabled: true
-    inactive: true
 
   - name: mastodon users
     engine: mastodon
@@ -1398,6 +1403,10 @@ engines:
     engine: mwmbl
     # api_url: https://api.mwmbl.org
     shortcut: mwm
+    # Tried enabling 2026-09-30: SearXNG's bundled engine module has a real
+    # bug (mwmbl.py line 46, IndexError when a result lacks an 'extract'
+    # entry) -- reproduced consistently across multiple queries, not
+    # intermittent. Leaving disabled until upstream fixes it.
     disabled: true
 
   - name: niconico
