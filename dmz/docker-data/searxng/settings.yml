@@ -1308,9 +1308,12 @@ engines:
   - name: marginalia
     engine: marginalia
     shortcut: mar
-    # To get an API key, please follow the instructions at
-    # - https://about.marginalia-search.com/article/api/
-    # api_key: ...
+    # "public" is Marginalia's officially documented free/rate-limited key
+    # (https://about.marginalia-search.com/article/api/) -- no custom filters,
+    # occasional rate-limit misses, but confirmed working 2026-09-30. A real
+    # key (free via emailing contact@marginalia-search.com, or paid) would
+    # remove the rate limit if this becomes a bottleneck.
+    api_key: "public"
 
   - name: mastodon users
     engine: mastodon
