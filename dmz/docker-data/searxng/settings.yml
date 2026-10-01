@@ -1406,11 +1406,10 @@ engines:
     engine: mwmbl
     # api_url: https://api.mwmbl.org
     shortcut: mwm
-    # Tried enabling 2026-09-30: SearXNG's bundled engine module has a real
-    # bug (mwmbl.py line 46, IndexError when a result lacks an 'extract'
-    # entry) -- reproduced consistently across multiple queries, not
-    # intermittent. Leaving disabled until upstream fixes it.
-    disabled: true
+    # Tried enabling 2026-09-30, hit a real bug (mwmbl.py line 46, IndexError
+    # when a result lacks an 'extract' entry). The 2026-10-01 SearXNG image
+    # upgrade's mwmbl.py now uses result.get('extract', []) -- looks fixed
+    # upstream. Re-enabling to verify live.
 
   - name: niconico
     engine: niconico
