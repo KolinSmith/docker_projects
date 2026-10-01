@@ -1772,6 +1772,11 @@ engines:
     categories: [general, web]
     additional_tests:
       rosebud: *test_rosebud
+    # Disabled 2026-10-01: hard CAPTCHA wall (SearxEngineCaptchaException),
+    # no API/key workaround exists in the engine, and the index is still
+    # only partially independent of Bing today. See
+    # dotfiles/.claude/plans/2026-09-30-searxng-engine-blocking.md.
+    disabled: true
 
   - name: qwant news
     qwant_categ: news
@@ -1779,6 +1784,7 @@ engines:
     shortcut: qwn
     categories: news
     network: qwant
+    disabled: true
 
   - name: qwant images
     qwant_categ: images
@@ -1786,6 +1792,7 @@ engines:
     shortcut: qwi
     categories: [images, web]
     network: qwant
+    disabled: true
 
   - name: qwant videos
     qwant_categ: videos
@@ -1793,6 +1800,7 @@ engines:
     shortcut: qwv
     categories: [videos, web]
     network: qwant
+    disabled: true
 
   # - name: library
   #   engine: recoll
