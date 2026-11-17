@@ -6,9 +6,12 @@ compose file now instead).
 
 ## Deploy
 
-1. Copy `.env.example` to `.env` and fill in real values.
-2. `docker compose up -d`
-3. Grafana: `http://<borg-ip>:3003`. Prometheus: `http://<borg-ip>:9090`.
+1. Copy `.env.example` to `.env` and fill in real values, including `APPDATA_DIR` (the
+   parent folder of every app's data; compose refuses to start if it is unset). The live
+   `.env` on Borg needs `APPDATA_DIR=...` appended before recreating.
+2. Set ownership on the appdata dirs (see "Ownership (containers run non-root)").
+3. `docker compose up -d`
+4. Grafana: `http://<borg-ip>:3003`. Prometheus: `http://<borg-ip>:9090`.
 
 See `.claude/specs/2026-10-05-borg-monitoring-stack-design.md` (dotfiles repo)
 for the full design and rationale.
@@ -56,38 +59,6 @@ secret anyone set. Fine for now since the card is only reachable on the internal
 update `snmp.yml` (and `.env.example`'s `UPS_SNMP_COMMUNITY`, kept there for
 documentation even though it isn't substituted in automatically) when hardening this.
 
-The `prometheus` service runs as `user: "0:0"` with `cap_add: [DAC_OVERRIDE]` --
-every other container in this stack runs unprivileged (or, for `cadvisor`, with a
-documented `privileged: true` exception). This one's root/capability combo is also a
-deviation from that pattern, forced by where this project's live files happen to be
-deployed: `/boot` (Unraid's flash share) is FAT-formatted with fixed, non-chmod-able
-permissions (confirmed 700/600 root:root all the way down the path, even after an
-explicit `chmod`), so the image's default `nobody` user can't read the bind-mounted
-`prometheus.yml` there. `DAC_OVERRIDE` is only needed as a second-order consequence of
-switching to root for that (the actual TSDB data volume is a normal Docker-managed
-volume the stock `nobody` user already owns and could read/write with zero extra
-capabilities on its own).
-
-Tried Compose's non-Swarm `configs:` top-level construct as a way to inject just this
-one file at a controlled uid/mode without needing root at all -- on this host's
-classic (non-Swarm) Docker Engine, Compose silently implements `configs:` as an
-ordinary bind mount and ignores `mode`/`uid`/`gid` entirely (confirmed by inspecting
-the resulting container's mounts), so it hits the exact same FAT permission wall and
-doesn't help. Revisit if/when: (a) this project's live files move off `/boot` to a
-normal filesystem, or (b) Swarm mode (where `configs:` is a real first-class object,
-not a bind mount) becomes an option.
-
-`grafana` hits the identical FAT-on-`/boot` wall and carries the same `user: "0:0"` +
-`cap_add: [DAC_OVERRIDE]` deviation, for the same reason: `grafana_datasources.yml` is
-bind-mounted from this project's live directory (confirmed 700/600 root:root, same as
-`prometheus.yml`), and the image's default non-root `grafana` user (472:472) can't read
-it. Checked whether Grafana's default user already had access before adding this --
-it didn't (the directory listing itself was `Permission denied` as the non-root
-deploy user, let alone inside the container). Everything else about Grafana's
-hardening (`no-new-privileges`, `cap_drop: ALL` otherwise) stays as-is; `grafana_data`
-(the named volume) doesn't need root -- it's a normal Docker-managed volume the stock
-`grafana` user already owns. Same revisit conditions as prometheus's entry above.
-
 ## Tor Relay dashboard
 
 The `tor-relay` Prometheus job scrapes the Tor relay's MetricsPort on the operator host
@@ -112,7 +83,8 @@ To remove the dashboard and the scrape job:
 ### Deploying changes to Borg
 
 See "Storage layout on Borg" below: the compose file lives in the Compose Manager project
-on `/boot`, every other file is a COPY under `/mnt/disks/appdataAndDocker/appdata`. After
+on `/boot`, every other file is a COPY under `$APPDATA_DIR` (example value
+`/mnt/disks/appdataAndDocker/appdata`). After
 merging a change here, copy the changed files to their locations by hand. Compose,
 prometheus and provider changes need the container recreated or restarted; a dashboard
 JSON change alone is picked up by Grafana's provisioning poll.
@@ -126,7 +98,7 @@ project directory (it must).
 ```
 /boot/config/plugins/compose.manager/projects/monitoring/
   docker-compose.yml                  (and .env)
-/mnt/disks/appdataAndDocker/appdata/
+$APPDATA_DIR/                         (example: /mnt/disks/appdataAndDocker/appdata)
   prometheus/
     etc/prometheus.yml                <- prometheus.yml
     data/                             (TSDB data)
@@ -143,24 +115,46 @@ project directory (it must).
 These are copies of the files in this folder, not a git checkout, so after merging a
 change here the files must be copied over by hand.
 
-The `user: "0:0"` / `DAC_OVERRIDE` settings on prometheus and grafana were a workaround
-for the FAT `/boot` layout and are probably no longer needed now that everything is on
-this drive. Removing them is deferred to a separate change.
+## Ownership (containers run non-root)
+
+prometheus and snmp-exporter run as `65534:65534`; grafana runs as its image default
+(`472`). The appdata dirs must be owned accordingly. Run on Borg with sudo (`APPDATA_DIR`
+must match `.env`):
+
+```
+APPDATA_DIR=/mnt/disks/appdataAndDocker/appdata
+sudo chown -R 65534:65534 $APPDATA_DIR/prometheus/data
+sudo chown -R 472:472 $APPDATA_DIR/grafana/data
+sudo chmod -R a+rX $APPDATA_DIR/prometheus/etc $APPDATA_DIR/grafana/provisioning \
+  $APPDATA_DIR/grafana/dashboards $APPDATA_DIR/snmp-exporter
+```
+
+The config files were copied from the FAT `/boot` as mode 600 root, so they must be made
+readable to non-root. After the chmod the config dirs and files stay root-owned but are
+world-readable, which is intended. Secrets (the Grafana admin password) stay in `.env`,
+not in these files.
+
+### Not running as non-root (and why)
+
+- `cadvisor`: privileged, reads Docker/cgroup internals.
+- `beszel-socket-proxy`: reads the Docker socket.
+- `nvidia-gpu-exporter`: needs the GPU device; a candidate to try non-root, untested.
 
 ### Migration from the old layout (one time)
 
-Run on Borg as root/sudo. `PD` is the project dir, `A` is the appdata root.
+Run on Borg as root/sudo. `PD` is the project dir, `APPDATA_DIR` is the appdata root
+(must match `.env`).
 
 ```
 PD=/boot/config/plugins/compose.manager/projects/monitoring
-A=/mnt/disks/appdataAndDocker/appdata
+APPDATA_DIR=/mnt/disks/appdataAndDocker/appdata
 ```
 
-1. Create the target dirs (`$A/prometheus/etc` and `/data` already exist, empty):
+1. Create the target dirs (`$APPDATA_DIR/prometheus/etc` and `/data` already exist, empty):
    ```
-   mkdir -p $A/prometheus/etc $A/prometheus/data $A/grafana/data \
-     $A/grafana/provisioning/datasources $A/grafana/provisioning/dashboards \
-     $A/grafana/dashboards $A/snmp-exporter
+   mkdir -p $APPDATA_DIR/prometheus/etc $APPDATA_DIR/prometheus/data $APPDATA_DIR/grafana/data \
+     $APPDATA_DIR/grafana/provisioning/datasources $APPDATA_DIR/grafana/provisioning/dashboards \
+     $APPDATA_DIR/grafana/dashboards $APPDATA_DIR/snmp-exporter
    ```
 2. Stop only prometheus and grafana:
    ```
@@ -168,18 +162,25 @@ A=/mnt/disks/appdataAndDocker/appdata
    ```
 3. Copy the data while stopped, preserving ownership and modes:
    ```
-   cp -a /var/lib/docker/volumes/monitoring_stack_prometheus_data/_data/. $A/prometheus/data/
-   cp -a /var/lib/docker/volumes/monitoring_stack_grafana_data/_data/. $A/grafana/data/
+   cp -a /var/lib/docker/volumes/monitoring_stack_prometheus_data/_data/. $APPDATA_DIR/prometheus/data/
+   cp -a /var/lib/docker/volumes/monitoring_stack_grafana_data/_data/. $APPDATA_DIR/grafana/data/
    ```
 4. Copy the configs from `$PD`:
    ```
-   cp $PD/prometheus.yml $A/prometheus/etc/prometheus.yml
-   cp $PD/grafana_datasources.yml $A/grafana/provisioning/datasources/datasources.yml
-   cp $PD/grafana_dashboards.yml $A/grafana/provisioning/dashboards/dashboards.yml
-   cp -r $PD/dashboards/. $A/grafana/dashboards/
-   cp $PD/snmp.yml $A/snmp-exporter/snmp.yml
+   cp $PD/prometheus.yml $APPDATA_DIR/prometheus/etc/prometheus.yml
+   cp $PD/grafana_datasources.yml $APPDATA_DIR/grafana/provisioning/datasources/datasources.yml
+   cp $PD/grafana_dashboards.yml $APPDATA_DIR/grafana/provisioning/dashboards/dashboards.yml
+   cp -r $PD/dashboards/. $APPDATA_DIR/grafana/dashboards/
+   cp $PD/snmp.yml $APPDATA_DIR/snmp-exporter/snmp.yml
    ```
-5. Keep a backup of the old compose file, install the new one (copy the merged
+5. Set ownership and make configs readable (see "Ownership (containers run non-root)"):
+   ```
+   chown -R 65534:65534 $APPDATA_DIR/prometheus/data
+   chown -R 472:472 $APPDATA_DIR/grafana/data
+   chmod -R a+rX $APPDATA_DIR/prometheus/etc $APPDATA_DIR/grafana/provisioning \
+     $APPDATA_DIR/grafana/dashboards $APPDATA_DIR/snmp-exporter
+   ```
+6. Append `APPDATA_DIR=...` to `$PD/.env`. Keep a backup of the old compose file, install the new one (copy the merged
    `docker-compose.yml` from this folder over `$PD/docker-compose.yml`), then bring up
    ONLY the monitoring project (never `borg-stack`):
    ```
@@ -188,10 +189,10 @@ A=/mnt/disks/appdataAndDocker/appdata
    docker compose -f $PD/docker-compose.yml -p monitoring_stack up -d
    ```
    This recreates prometheus, grafana and snmp-exporter (their mounts changed).
-6. Verify: all Prometheus targets are up (`http://<borg-ip>:9090/targets`), the Grafana
+7. Verify: all Prometheus targets are up (`http://<borg-ip>:9090/targets`), the Grafana
    dashboards are present, and data history is intact (query a timestamp from before the
    migration).
-7. Rollback: restore the backup and recreate:
+8. Rollback: restore the backup and recreate:
    ```
    cp $PD/docker-compose.yml.bak-pre-appdata $PD/docker-compose.yml
    docker compose -f $PD/docker-compose.yml -p monitoring_stack up -d

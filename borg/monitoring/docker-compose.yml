@@ -48,7 +48,7 @@ services:
       DOCKER_HOST: tcp://127.0.0.1:2375
 
     volumes:
-      - /mnt/disks/appdataAndDocker/appdata/beszel-agent:/var/lib/beszel-agent
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/beszel-agent:/var/lib/beszel-agent
       - /:/host:ro
 
     security_opt:
@@ -115,12 +115,13 @@ services:
     image: prom/snmp-exporter:v0.26.0
     container_name: snmp-exporter
     restart: unless-stopped
+    user: "65534:65534"
 
     labels:
       net.unraid.docker.icon: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/apc.png"
 
     volumes:
-      - /mnt/disks/appdataAndDocker/appdata/snmp-exporter/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/snmp-exporter/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
 
     ports:
       - "9116:9116"
@@ -135,30 +136,17 @@ services:
     image: prom/prometheus:v2.54.1
     container_name: prometheus
     restart: unless-stopped
-    user: "0:0"  # UPDATE: configs and data now live under
-                  # /mnt/disks/appdataAndDocker/appdata (not FAT), so this root/DAC_OVERRIDE
-                  # workaround is probably no longer needed; removing it is deferred to a
-                  # separate change. Original reason below:
-                  # /boot (Unraid's flash share) is FAT-formatted with fixed, non-
-                  # chmod-able dir/file modes (700/600, root:root all the way down) --
-                  # the image's default "nobody" user can't traverse into or read the
-                  # bind-mounted prometheus.yml there. Running as root matches the
-                  # owning UID, so the existing owner-read bit is enough without any
-                  # extra capability for THIS file. (The DAC_OVERRIDE add below is a
-                  # second-order consequence of this line, not a second independent
-                  # FAT issue -- see that comment. Tried Compose's non-Swarm `configs:`
-                  # construct as a root-free alternative for just this file; the
-                  # classic Docker Engine implements it as a plain bind mount and
-                  # silently ignores `mode`/`uid`/`gid`, so it hits the same FAT
-                  # permission wall. See README's "Known hardening TODO".)
+    # Non-root: appdata dirs must be owned accordingly (prometheus/data 65534:65534,
+    # config files world-readable). See README "Ownership".
+    user: "65534:65534"
 
     labels:
       net.unraid.docker.icon: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/prometheus.png"
       net.unraid.docker.webui: "http://[IP]:[PORT:9090]/"
 
     volumes:
-      - /mnt/disks/appdataAndDocker/appdata/prometheus/etc/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - /mnt/disks/appdataAndDocker/appdata/prometheus/data:/prometheus
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/prometheus/etc/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/prometheus/data:/prometheus
 
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -173,37 +161,12 @@ services:
     cap_drop:
       - ALL
 
-    cap_add:
-      - DAC_OVERRIDE  # Needed only because of `user: "0:0"` above, not an independent
-                        # platform constraint: prometheus_data is an ordinary Docker-
-                        # managed named volume (not under /boot, no FAT involved) and
-                        # the image's own VOLUME setup already owns /prometheus as
-                        # uid/gid 65534 (nobody) mode 755 -- the STOCK "nobody" user
-                        # would read/write it fine with zero extra capabilities. It's
-                        # only switching the process to root (0:0), to work around the
-                        # separate /boot config-file read problem, that puts us outside
-                        # that owning uid/gid and triggers this second-order need.
-                        # Everything else about the hardening (no-new-privileges,
-                        # dropped caps otherwise) stays as-is.
-
   grafana:
     image: grafana/grafana:11.2.0
     container_name: grafana
     restart: unless-stopped
-    user: "0:0"  # UPDATE: configs and data now live under
-                  # /mnt/disks/appdataAndDocker/appdata (not FAT), so this root/DAC_OVERRIDE
-                  # workaround is probably no longer needed; removing it is deferred to a
-                  # separate change. Original reason below:
-                  # Same FAT-on-/boot constraint documented above for prometheus:
-                  # grafana_datasources.yml is bind-mounted from this project's live
-                  # directory under /boot, which is 700/600 root:root all the way down
-                  # and can't be chmod'd. The image's default non-root `grafana` user
-                  # (472:472) can't read it. Root matches the owning uid, same fix as
-                  # prometheus. grafana_data (the named volume) doesn't need this --
-                  # it's an ordinary Docker-managed volume the stock `grafana` user
-                  # already owns -- but DAC_OVERRIDE below is needed for the same
-                  # second-order reason as prometheus's. See README's "Known hardening
-                  # TODO".
+    # Non-root via the image default user (472). grafana/data must be owned 472:472,
+    # config files world-readable. See README "Ownership".
 
     labels:
       net.unraid.docker.icon: "https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/grafana.png"
@@ -213,16 +176,16 @@ services:
       # Grafana only reads this on first-ever startup, to create the initial admin
       # account -- it does NOT change an already-existing admin password (so adding
       # this now is safe, it won't touch the live, already-rotated password). Its
-      # real purpose: if grafana_data is ever recreated from scratch, Grafana
+      # real purpose: if the grafana data dir is ever recreated from scratch, Grafana
       # recreates the admin account with THIS password instead of silently
       # reverting to admin/admin with no record a real password was ever set.
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD}"
 
     volumes:
-      - /mnt/disks/appdataAndDocker/appdata/grafana/provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
-      - /mnt/disks/appdataAndDocker/appdata/grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
-      - /mnt/disks/appdataAndDocker/appdata/grafana/dashboards:/etc/grafana/dashboards:ro
-      - /mnt/disks/appdataAndDocker/appdata/grafana/data:/var/lib/grafana
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/grafana/provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/grafana/dashboards:/etc/grafana/dashboards:ro
+      - ${APPDATA_DIR:?set APPDATA_DIR in .env}/grafana/data:/var/lib/grafana
 
     ports:
       - "3003:3000"
@@ -232,8 +195,3 @@ services:
 
     cap_drop:
       - ALL
-
-    cap_add:
-      - DAC_OVERRIDE  # Second-order consequence of `user: "0:0"` above, not an
-                        # independent platform constraint -- same reasoning as
-                        # prometheus's DAC_OVERRIDE.
