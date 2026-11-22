@@ -49,3 +49,10 @@ scrape_configs:
       # Borg -> operator only (TCP 9035); operator never initiates into the server VLAN.
       # Literal IP because prometheus.yml has no env substitution.
       - targets: ['172.16.9.10:9035']
+
+  - job_name: 'operator-node-exporter'
+    scrape_interval: 30s
+    static_configs:
+      # node-exporter on the operator host (DMZ VLAN 300), TCP 9100, bound to operator's
+      # own address. Scraped Borg -> operator only (pfSense rule), same as tor-relay.
+      - targets: ['172.16.9.10:9100']

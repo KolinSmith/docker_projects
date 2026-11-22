@@ -97,8 +97,10 @@ saturation (onion-skin drops, rate-limit, TCP exhaustion, OOM, DoS counters).
 
 It is file-provisioned from `dashboards/tor-relay.json` via `grafana_dashboards.yml`
 (`allowUiUpdates: false`), so edit the JSON in the repo, not the Grafana UI; UI edits cannot
-be saved. Tor does not expose uptime, version or CPU via MetricsPort; use Beszel for the
-operator container's CPU and uptime.
+be saved. Tor does not expose uptime, version or CPU via MetricsPort, so the "Host" row comes
+from a second job, `operator-node-exporter` (`172.16.9.10:9100`, Borg to operator only): host
+uptime, CPU, memory, root disk, temperature, load and network. Tor's own version is still only
+on Beszel.
 
 ### Tor Relay dashboard rollback
 
@@ -107,7 +109,7 @@ To remove the dashboard and the scrape job:
 1. Remove the two grafana mounts (provider file and dashboards dir) from `docker-compose.yml`.
 2. Remove `grafana_dashboards.yml` and the `dashboards/` directory.
 3. Recreate grafana. If the dashboard lingers, delete it in the Grafana UI (the provider sets `disableDeletion`, so Grafana may keep it in its database).
-4. Remove the `tor-relay` job from `prometheus.yml` and restart prometheus.
+4. Remove the `tor-relay` and `operator-node-exporter` jobs from `prometheus.yml` and restart prometheus.
 
 ### Deploying changes to Borg
 

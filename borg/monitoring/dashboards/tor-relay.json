@@ -1075,20 +1075,517 @@
       "panels": []
     },
     {
-      "id": 22,
-      "type": "text",
-      "title": "CPU and uptime",
-      "description": "Tor MetricsPort exposes neither CPU nor uptime.",
+      "id": 30,
+      "type": "stat",
+      "title": "Host scrape up",
+      "description": "up{job=\"operator-node-exporter\"}: whether Prometheus can scrape operator's node-exporter. Red means the host panels below are stale.",
+      "datasource": "Prometheus",
       "gridPos": {
         "x": 0,
         "y": 49,
-        "w": 24,
-        "h": 3
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "up{job=\"operator-node-exporter\"}",
+          "instant": true,
+          "legendFormat": "Host scrape up",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null+nan",
+                "result": {
+                  "text": "NO DATA",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
       },
       "options": {
-        "mode": "markdown",
-        "content": "CPU and uptime: see the Beszel page for operator (the tor-relay container)."
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
       }
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Host uptime",
+      "description": "Time since operator booted (node_boot_time_seconds).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 3,
+        "y": 49,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "time() - node_boot_time_seconds{job=\"operator-node-exporter\"}",
+          "instant": true,
+          "legendFormat": "Host uptime",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 300
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "CPU used",
+      "description": "All-core CPU busy over the last 5m (100 minus idle).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 7,
+        "y": 49,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "100 - avg(rate(node_cpu_seconds_total{job=\"operator-node-exporter\",mode=\"idle\"}[5m])) * 100",
+          "instant": true,
+          "legendFormat": "CPU used",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Memory used",
+      "description": "Used memory as a share of total (1 - MemAvailable / MemTotal).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 11,
+        "y": 49,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "(1 - node_memory_MemAvailable_bytes{job=\"operator-node-exporter\"} / node_memory_MemTotal_bytes{job=\"operator-node-exporter\"}) * 100",
+          "instant": true,
+          "legendFormat": "Memory used",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Root disk used",
+      "description": "Used share of the root filesystem.",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 15,
+        "y": 49,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "100 - node_filesystem_avail_bytes{job=\"operator-node-exporter\",mountpoint=\"/\",fstype!=\"rootfs\"} / node_filesystem_size_bytes{job=\"operator-node-exporter\",mountpoint=\"/\",fstype!=\"rootfs\"} * 100",
+          "instant": true,
+          "legendFormat": "Root disk used",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 35,
+      "type": "stat",
+      "title": "CPU temperature",
+      "description": "Hottest thermal zone (node_thermal_zone_temp).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 19,
+        "y": 49,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "max(node_thermal_zone_temp{job=\"operator-node-exporter\"})",
+          "instant": true,
+          "legendFormat": "CPU temperature",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ]
+        },
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "CPU used %",
+      "description": "Busy CPU share per mode, all cores averaged (5m rate).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "100 * avg(rate(node_cpu_seconds_total{job=\"operator-node-exporter\",mode!=\"idle\"}[5m])) by (mode)",
+          "legendFormat": "{{mode}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Memory",
+      "description": "Used, cached and available memory.",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 53,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "node_memory_MemTotal_bytes{job=\"operator-node-exporter\"} - node_memory_MemAvailable_bytes{job=\"operator-node-exporter\"}",
+          "legendFormat": "used",
+          "refId": "A"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "node_memory_Cached_bytes{job=\"operator-node-exporter\"}",
+          "legendFormat": "cached",
+          "refId": "B"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "node_memory_MemAvailable_bytes{job=\"operator-node-exporter\"}",
+          "legendFormat": "available",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Load average",
+      "description": "1, 5 and 15 minute load averages. Operator has a small multi-core CPU, so compare against its core count.",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 0,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "node_load1{job=\"operator-node-exporter\"}",
+          "legendFormat": "1m",
+          "refId": "A"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "node_load5{job=\"operator-node-exporter\"}",
+          "legendFormat": "5m",
+          "refId": "B"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "node_load15{job=\"operator-node-exporter\"}",
+          "legendFormat": "15m",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Host network",
+      "description": "Bytes per second in and out of the host's physical interfaces (5m rate; loopback, veth and bridge devices excluded).",
+      "datasource": "Prometheus",
+      "gridPos": {
+        "x": 12,
+        "y": 61,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(node_network_receive_bytes_total{job=\"operator-node-exporter\",device!~\"lo|veth.*|br-.*|docker.*\"}[5m]))",
+          "legendFormat": "receive",
+          "refId": "A"
+        },
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(rate(node_network_transmit_bytes_total{job=\"operator-node-exporter\",device!~\"lo|veth.*|br-.*|docker.*\"}[5m]))",
+          "legendFormat": "transmit",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }
