@@ -71,6 +71,14 @@ Tor exposes a Prometheus endpoint via `MetricsPort` (see `torrc`).
 - **torrc**: the live `~/docker/torrc` on the host (mounted as `./torrc`) is authoritative. The repo `operator/torrc` is a placeholder template (the real nickname and contact only exist on the host), so do not copy the repo file over it.
 - **pfSense**: a rule allowing TCP 9035 from Borg (192.168.9.7) to operator is required. It is created by the `playbooks/pfsense_tor_metrics_rule/` playbook in the ansible_projects repo and is the outer wall; the Tor policy is the inner one.
 
+### Host metrics (node-exporter)
+
+`node-exporter` publishes operator's CPU, RAM, disk, network, load, temperature and uptime for the Tor Relay dashboard on Borg.
+
+- **Port**: 9100 (`http://172.16.9.10:9100/metrics`), bound to operator's own address only (`--web.listen-address`)
+- **pfSense**: a rule allowing TCP 9100 from Borg (192.168.9.7) to operator is required (`playbooks/pfsense_operator_node_exporter_rule` in ansible_projects)
+- **Deploy**: `docker compose up -d --no-deps node-exporter`. Do not recreate `tor-relay` for this; that restarts the relay.
+
 ## Managing Services
 
 ```bash
