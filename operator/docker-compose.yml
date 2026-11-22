@@ -60,6 +60,39 @@ services:
         max-size: "1m"
         max-file: "1"
 
+  # Host metrics (CPU, RAM, disk, network, load, temperature, uptime) for the Tor Relay
+  # dashboard on Borg. Bound to operator's own address, not 0.0.0.0, and reachable only
+  # from Borg (192.168.9.7) through a pfSense rule. Never recreated together with tor-relay.
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    read_only: true
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=172.16.9.10:9100
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+    volumes:
+      - /:/host:ro,rslave
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          pids: 64
+        reservations:
+          memory: 16M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "1m"
+        max-file: "1"
+
   tor-relay:
     image: nilok3/tor-relay-docker:latest
     container_name: tor-relay
