@@ -14,18 +14,20 @@ services:
       # Web password (plaintext for Pi-hole v6 - set in .env)
       WEBPASSWORD: '${PIHOLE_WEBPASSWORD}'
 
-      # Upstream DNS servers (set in .env)
-      PIHOLE_DNS_: '${PIHOLE_UPSTREAM_DNS}'
+      # DNS settings use Pi-hole v6 names. The v5 names (PIHOLE_DNS_, DNSSEC, REV_SERVER*,
+      # FTLCONF_MAXDBDAYS) are silently ignored by v6, which then keeps its defaults
+      # (Google upstreams, DNSSEC off, no reverse server, 91 days of history).
+      # Settings set through FTLCONF_* are applied on every start and are read-only in the UI.
 
-      DNSSEC: 'true'
+      # Upstream DNS servers (set in .env). Several servers: separate with a semicolon.
+      FTLCONF_dns_upstreams: '${PIHOLE_UPSTREAM_DNS}'
 
-      # Reverse DNS server settings (set in .env)
-      REV_SERVER: 'true'
-      REV_SERVER_CIDR: '${PIHOLE_REV_SERVER_CIDR}'
-      REV_SERVER_TARGET: '${PIHOLE_REV_SERVER_TARGET}'
-      REV_SERVER_DOMAIN: '${PIHOLE_REV_SERVER_DOMAIN}'
+      FTLCONF_dns_dnssec: 'true'
 
-      FTLCONF_MAXDBDAYS: '10000'
+      # Reverse DNS (conditional forwarding): enabled,CIDR,target,domain (set in .env)
+      FTLCONF_dns_revServers: 'true,${PIHOLE_REV_SERVER_CIDR},${PIHOLE_REV_SERVER_TARGET},${PIHOLE_REV_SERVER_DOMAIN}'
+
+      FTLCONF_database_maxDBdays: '10000'
 
       VIRTUAL_HOST: '${PIHOLE_VIRTUAL_HOST}'
 
